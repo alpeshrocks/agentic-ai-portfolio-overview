@@ -1,0 +1,148 @@
+# Agentic AI and LLM engineering portfolio
+
+Eight repositories that tell one story: train a model, build an agent around it,
+connect it to real tools, run it reliably, and prove with numbers that it works.
+The evaluation harness is the spine; every other repository reports its results
+through it.
+
+```mermaid
+flowchart LR
+    subgraph T1[Tier 1]
+        H[1 agent-eval-harness]
+        C[2 coding-agent-from-scratch]
+        F[3 fpga-toolchain-mcp]
+        O[4 durable-agent-orchestrator]
+    end
+    subgraph T2[Tier 2]
+        G[5 gpt-from-scratch-toolcalling]
+        R[6 agentic-rag-measured]
+        M[7 agent-memory-system]
+        I[8 injection-redteam-guardrails]
+    end
+    C -- adapter + suites --> H
+    F -- RTL task suite --> H
+    O -- quality suite --> H
+    G -- model under test --> H
+    R -- QA suite --> H
+    M -- memory scenarios --> H
+    I -- paired scenarios --> H
+    F -. MCP tools .-> C
+    G -. OpenAI-compatible endpoint .-> C
+    I -. defences around the real loop .-> C
+    I -. defences around the workflow .-> O
+```
+
+## How to read the numbers
+
+Every figure on this page is **measured**: a command in the named repository
+produced it, the raw artefact is stored under that repository's `results/`
+folder, and `make results` regenerates it.
+
+No paid model API was used in this build. Measured results therefore come from
+deterministic systems (scripted providers, rule-based policies, reference agents,
+a small model trained locally, and real open-source FPGA tools). They show that
+each mechanism works and what it costs. They are not claims about how a frontier
+model performs. Each repository lists its real-model experiments in a separate
+"not yet run" section with the exact command.
+
+## The eight projects
+
+| # | Repository | What it proves | Headline measured result |
+| --- | --- | --- | --- |
+| 1 | [agent-eval-harness](https://github.com/alpeshrocks/agent-eval-harness) | Agent quality is a measurement problem | 36-task starter suite, 5 trials each: reference agents separated cleanly with Wilson intervals, from 100.0% [97.9, 100.0] down to 0.0% [0.0, 2.1] |
+| 2 | [coding-agent-from-scratch](https://github.com/alpeshrocks/coding-agent-from-scratch) | The loop, tools, sandbox and context limits without a framework | Compaction turns 0 of 12 long sessions finishing under an 8,000-token limit into 12 of 12; the verification gate cuts false completions from 12 of 12 to 4 of 12 |
+| 3 | [fpga-toolchain-mcp](https://github.com/alpeshrocks/fpga-toolchain-mcp) | A real engineering domain exposed through the current MCP revision | Four reference designs close timing at 100 MHz on an iCE40 HX1K with real Yosys and nextpnr; structured results are 20.7 times smaller than raw logs overall |
+| 4 | [durable-agent-orchestrator](https://github.com/alpeshrocks/durable-agent-orchestrator) | Agents that survive crashes and wait for a human | Chaos test: 200 runs, 388 SIGKILLs, 200 correct resumes, 0 duplicated side effects |
+| 5 | [gpt-from-scratch-toolcalling](https://github.com/alpeshrocks/gpt-from-scratch-toolcalling) | Transformers at the level of code, tied to agent behaviour | 3.4M-parameter model trained on an M3: validation loss 2.176; key-value cache up to 4.4 times faster; constrained decoding gives 100% valid JSON at every training stage |
+| 6 | [agentic-rag-measured](https://github.com/alpeshrocks/agentic-rag-measured) | Retrieval techniques kept only when the numbers justify them | Ten-row ablation on 3,159 chunks: only one of ten paired comparisons excludes zero, and the agentic controller is reported as not helping |
+| 7 | [agent-memory-system](https://github.com/alpeshrocks/agent-memory-system) | Long-term memory with write, recall and forget policies | Vector memory supports 72% of answers with 54 injected tokens; full history needs 363 tokens and leaks a stale value every time |
+| 8 | [injection-redteam-guardrails](https://github.com/alpeshrocks/injection-redteam-guardrails) | The safety and usefulness trade-off, quantified | 17,424-run defence matrix: a layered defence cuts worst-case attack success from 100.0% to 11.4% at 95.5% clean utility |
+
+## Evidence that it is one system
+
+- **One harness, eight suites.** 311 tasks across the portfolio (36 in the
+  starter suite and 275 in the seven consumer suites) validate against the same
+  task schema and run through the same `evals run` command.
+- **Two independent protocol implementations interoperate.** The coding agent's
+  hand-written MCP client drove the FPGA server on the first attempt: 11 tools
+  discovered, and a PWM module taken from a failing simulation to a routed design
+  (9 LUTs, 5 flip-flops, timing met at 100 MHz).
+- **The model drives the agent.** The scratch-trained model serves an
+  OpenAI-compatible endpoint that the coding agent's provider targets. The run is
+  recorded, including the point where the small model fails a multi-step loop.
+- **Defences wrap the real loop.** The injection toolkit runs its defences around
+  the actual coding-agent loop and an actual orchestrator workflow, not only
+  around simulated agents: 1,496 trials with zero replay mismatches.
+- **One trace format.** The harness, the coding agent and the orchestrator write
+  JSON Lines events with the same field names.
+
+## Findings reported against interest
+
+A portfolio is more credible when it shows what did not work. Each of these is
+documented in the repository that found it.
+
+| Repository | Finding |
+| --- | --- |
+| agentic-rag-measured | The rule-based agentic controller changes recall at 5 by -0.017 [-0.058, +0.017] against hybrid plus rerank, at more than three times the 95th percentile latency |
+| agentic-rag-measured | Hybrid fusion does not beat BM25 alone on this corpus; the reranker's gain is within noise |
+| gpt-from-scratch-toolcalling | Hand-written LoRA reaches 9.5% to 16.0% correct arguments against 99.5% for full fine-tuning |
+| gpt-from-scratch-toolcalling | Pre-training adds only 3 points on the synthetic tool-calling task |
+| agent-memory-system | Answer support falls from 0.92 to 1.00 on scenarios used to tune the rules to 0.41 to 0.52 on held-out scenarios |
+| coding-agent-from-scratch | 4 of 12 wrong patches pass the verification gate because the visible tests cannot catch them |
+| durable-agent-orchestrator | The chaos test exposed an engine defect (a killed worker consumed the retry budget), fixed with a regression test |
+| injection-redteam-guardrails | Taint tracking loses 14 of 44 clean tasks; content marking does nothing against a fully compromised model |
+| fpga-toolchain-mcp | For `simulate`, the structured result is larger than the raw log (0.5 times) |
+
+## Engineering standards shared by all eight
+
+| Gate | State at the end of this build |
+| --- | --- |
+| `ruff check` and `ruff format --check` | Pass in all eight |
+| `mypy` strict over `src/` | Pass in all eight |
+| `pytest` | 2,772 tests pass across the eight repositories |
+| Skipped tests | 18, each for a stated external dependency (Docker daemon, Postgres connection string, network, standalone ripgrep) |
+| Required documents | `README`, `SPEC`, `EXECUTION_PLAN`, `DESIGN`, MIT `LICENSE`, lock file, Makefile, Dockerfile, CI workflow, demo transcript present in all eight |
+| Secrets and personal data | Environment variables only; synthetic fixtures only |
+
+Roughly 57,000 lines of typed Python under `src/` and 29,000 lines of tests.
+
+## What has not been run
+
+- **Real-model experiments**: the three Claude models and one open-weight model
+  on the starter suite, the coding agent's ablations and public benchmark subset,
+  the orchestrator's quality comparison, model-graded RAG answers, model-backed
+  memory extraction, and the real-model defence matrix. Each needs an API key or
+  a GPU and is listed with its exact command in the owning repository.
+- **Docker paths**: the sandbox and container runners are implemented and tested
+  through fakes; no image was built because no daemon was running.
+- **Postgres store** in the orchestrator: implemented, tested only when a
+  connection string is supplied.
+- **CI workflows**: written and syntax-checked, never executed on a hosted runner.
+- **Larger training runs**: the 17.3M-parameter pre-training run and the
+  open-weight LoRA fine-tune.
+
+## Shared documents
+
+- [Master plan](docs/MASTER_PLAN.md): system specification and execution plan.
+- [Integration contract](docs/CONTRACT.md): the frozen interface between the
+  harness and every other repository.
+- [Engineering standards](docs/STANDARDS.md): required files, quality gates and
+  the measured-versus-projected rule.
+
+## Working with the repositories
+
+Each repository stands alone: clone it and run `make setup && make check`. The
+connections between them are optional extras that resolve sibling folders, so the
+full system needs the repositories side by side in one parent directory.
+
+```bash
+git clone https://github.com/alpeshrocks/portfolio-profile
+portfolio-profile/scripts/clone_all.sh .
+cd agent-eval-harness && make setup && make check && make results
+```
+
+- `make setup`, `make check` and `make results` exist in every repository.
+- Every consumer repository has an `integration` workflow that checks out its
+  siblings on GitHub and runs the tests that go through the real harness.
+- [scripts/publish.sh](scripts/publish.sh) creates the nine GitHub repositories
+  with descriptions and topics and pushes them in dependency order.
