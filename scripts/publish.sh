@@ -90,4 +90,8 @@ for entry in "${repos[@]}"; do
   gh repo edit "$owner/$name" "${topic_flags[@]}"
 done
 
-echo "Published. Pin the eight project repositories on the profile page."
+if [ "$dry_run" -eq 1 ]; then
+  echo "Dry run only: nothing was created or pushed."
+else
+  echo "Published. Pin the eight project repositories on the profile page."
+fi
