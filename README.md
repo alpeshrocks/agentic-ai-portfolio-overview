@@ -93,14 +93,27 @@ documented in the repository that found it.
 | injection-redteam-guardrails | Taint tracking loses 14 of 44 clean tasks; content marking does nothing against a fully compromised model |
 | fpga-toolchain-mcp | For `simulate`, the structured result is larger than the raw log (0.5 times) |
 
+## What the first hosted CI run found
+
+Publishing exercised paths that the build machine could not: a real `ripgrep`
+binary, a Postgres server and an older Yosys release. It found three code
+defects, each fixed at its source with a regression test.
+
+| Repository | Defect found by CI |
+| --- | --- |
+| coding-agent-from-scratch | Real `ripgrep` prefixes paths with `./` and orders files by completion time, so results differed from the fallback engine and between runs |
+| durable-agent-orchestrator | Admitting queued runs raised when a shared store held a run for a workflow the current process had not registered |
+| fpga-toolchain-mcp | Yosys 0.33 prints its statistics table with the columns reversed, so a report read from a stored log had no cell breakdown |
+
 ## Engineering standards shared by all eight
 
 | Gate | State at the end of this build |
 | --- | --- |
 | `ruff check` and `ruff format --check` | Pass in all eight |
 | `mypy` strict over `src/` | Pass in all eight |
-| `pytest` | 2,772 tests pass across the eight repositories |
-| Skipped tests | 18, each for a stated external dependency (Docker daemon, Postgres connection string, network, standalone ripgrep) |
+| `pytest` | 2,776 tests pass across the eight repositories |
+| Skipped tests | 17 locally, each for a stated external dependency (Docker daemon, Postgres connection string, network) |
+| GitHub Actions | `ci` passes in all eight; `integration` passes in all seven consumers, with siblings checked out side by side |
 | Required documents | `README`, `SPEC`, `EXECUTION_PLAN`, `DESIGN`, MIT `LICENSE`, lock file, Makefile, Dockerfile, CI workflow, demo transcript present in all eight |
 | Secrets and personal data | Environment variables only; synthetic fixtures only |
 
@@ -115,9 +128,10 @@ Roughly 57,000 lines of typed Python under `src/` and 29,000 lines of tests.
   a GPU and is listed with its exact command in the owning repository.
 - **Docker paths**: the sandbox and container runners are implemented and tested
   through fakes; no image was built because no daemon was running.
-- **Postgres store** in the orchestrator: implemented, tested only when a
-  connection string is supplied.
-- **CI workflows**: written and syntax-checked, never executed on a hosted runner.
+- **Postgres beyond conformance**: the orchestrator's store passes its tests
+  against Postgres 16 in CI, but the chaos test and benchmarks ran on SQLite only.
+- **Two secondary workflows**: the harness's reusable evaluation gate and the
+  injection toolkit's pull-request regression gate have not been triggered.
 - **Larger training runs**: the 17.3M-parameter pre-training run and the
   open-weight LoRA fine-tune.
 
