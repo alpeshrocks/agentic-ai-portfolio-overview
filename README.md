@@ -14,10 +14,19 @@ flowchart LR
         O[4 durable-agent-orchestrator]
     end
     subgraph T2[Tier 2]
-        G[5 gpt-from-scratch-toolcalling]
-        R[6 agentic-rag-measured]
+        G[5 pytorch-gpt-tool-calling]
+        R[6 agentic-rag-ablation-benchmark]
         M[7 agent-memory-system]
-        I[8 injection-redteam-guardrails]
+        I[8 prompt-injection-redteam-guardrails]
+    end
+    subgraph T3[Tier 3: LLM Inference Systems]
+        Q[llm-quantization-lab]
+        B[llm-inference-benchmark]
+        K[llm-kv-cache-compression]
+    end
+    subgraph EXT[Connected Repositories]
+        S[agent-llm-inference-server]
+        P[gpt-systemverilog-accelerator]
     end
     C -- adapter + suites --> H
     F -- RTL task suite --> H
@@ -30,6 +39,12 @@ flowchart LR
     G -. OpenAI-compatible endpoint .-> C
     I -. defences around the real loop .-> C
     I -. defences around the workflow .-> O
+    B -- "inference-contract/v1" --> H
+    Q -. "quant-export/v1" .-> P
+    Q -. quantization schemes .-> G
+    K -. KV compression .-> G
+    K -. KV compression .-> S
+    B -. "OpenAI-compatible HTTP + /stats" .-> S
 ```
 
 ## How to read the numbers
@@ -53,10 +68,48 @@ model performs. Each repository lists its real-model experiments in a separate
 | 2 | [coding-agent-from-scratch](https://github.com/alpeshrocks/coding-agent-from-scratch) | The loop, tools, sandbox and context limits without a framework | Compaction turns 0 of 12 long sessions finishing under an 8,000-token limit into 12 of 12; the verification gate cuts false completions from 12 of 12 to 4 of 12 |
 | 3 | [fpga-toolchain-mcp](https://github.com/alpeshrocks/fpga-toolchain-mcp) | A real engineering domain exposed through the current MCP revision | Four reference designs close timing at 100 MHz on an iCE40 HX1K with real Yosys and nextpnr; structured results are 20.7 times smaller than raw logs overall |
 | 4 | [durable-agent-orchestrator](https://github.com/alpeshrocks/durable-agent-orchestrator) | Agents that survive crashes and wait for a human | Chaos test: 200 runs, 388 SIGKILLs, 200 correct resumes, 0 duplicated side effects |
-| 5 | [gpt-from-scratch-toolcalling](https://github.com/alpeshrocks/gpt-from-scratch-toolcalling) | Transformers at the level of code, tied to agent behaviour | 3.4M-parameter model trained on an M3: validation loss 2.176; key-value cache up to 4.4 times faster; constrained decoding gives 100% valid JSON at every training stage |
-| 6 | [agentic-rag-measured](https://github.com/alpeshrocks/agentic-rag-measured) | Retrieval techniques kept only when the numbers justify them | Ten-row ablation on 3,159 chunks: only one of ten paired comparisons excludes zero, and the agentic controller is reported as not helping |
+| 5 | [pytorch-gpt-tool-calling](https://github.com/alpeshrocks/pytorch-gpt-tool-calling) | Transformers at the level of code, tied to agent behaviour | 3.4M-parameter model trained on an M3: validation loss 2.176; key-value cache up to 4.4 times faster; constrained decoding gives 100% valid JSON at every training stage |
+| 6 | [agentic-rag-ablation-benchmark](https://github.com/alpeshrocks/agentic-rag-ablation-benchmark) | Retrieval techniques kept only when the numbers justify them | Ten-row ablation on 3,159 chunks: only one of ten paired comparisons excludes zero, and the agentic controller is reported as not helping |
 | 7 | [agent-memory-system](https://github.com/alpeshrocks/agent-memory-system) | Long-term memory with write, recall and forget policies | Vector memory supports 72% of answers with 54 injected tokens; full history needs 363 tokens and leaks a stale value every time |
-| 8 | [injection-redteam-guardrails](https://github.com/alpeshrocks/injection-redteam-guardrails) | The safety and usefulness trade-off, quantified | 17,424-run defence matrix: a layered defence cuts worst-case attack success from 100.0% to 11.4% at 95.5% clean utility |
+| 8 | [prompt-injection-redteam-guardrails](https://github.com/alpeshrocks/prompt-injection-redteam-guardrails) | The safety and usefulness trade-off, quantified | 17,424-run defence matrix: a layered defence cuts worst-case attack success from 100.0% to 11.4% at 95.5% clean utility |
+
+## Tier 3: LLM inference systems
+
+Three repositories extend the portfolio into quantization, serving benchmarks,
+and KV cache compression. All numbers below come from synthetic or simulated
+local CPU runs and analytical roofline models, not from real 7B GPU runs.
+
+| Repository | Focus | Measured local result (synthetic / simulated / analytical) |
+| --- | --- | --- |
+| [llm-quantization-lab](https://github.com/alpeshrocks/llm-quantization-lab) | Post-training weight, W+A, and mixed-precision quantization | 4-bit synthetic 128x128 outlier matrix MSE (`seed=42`, `results/benchmark.jsonl`): `rtn_tensor` 0.579845, `rtn_group64` 0.224077, `gptq` 0.157821, `awq` 0.070201; W+A `rtn_tensor_wa` 1.933109 vs `smoothquant` 0.894382 vs `quarot` 0.713228 (kurtosis 54.23 to 2.12). Mixed-precision greedy KL allocation at 3.50 bpw saves 78.1% vs FP16 (`results/sensitivity.jsonl`). |
+| [llm-inference-benchmark](https://github.com/alpeshrocks/llm-inference-benchmark) | Analytical roofline and SLA-aware load testing | Analytical roofline (`results/roofline.jsonl`) min TPOT for `qwen2.5-7b` W4/KV16 at `ctx=4096`: Apple M3 (100 GB/s) 40.43 ms (24.7 tok/s), NVIDIA L4 (300 GB/s) 13.48 ms (74.2 tok/s). Simulated in-process ASGI load test (`results/loadtest_simulated.jsonl`, `qwen2.5-3b` W4/KV16, 100 GB/s @ 72%, max concurrency 2, SLA TTFT <= 150 ms / TPOT <= 40 ms): closed-loop c=2 gives 9.81 rps goodput (100.0% SLA) while c=4 keeps 9.92 rps throughput but drops to 1.24 rps goodput (12.5% SLA, queue p95 204.3 ms); open-loop Poisson peaks at 5.46 rps goodput at 8.0 rps offered load. |
+| [llm-kv-cache-compression](https://github.com/alpeshrocks/llm-kv-cache-compression) | KV eviction policies and bit-packed KV quantization | Synthetic attention simulation at `T=256` (`results/sweep.jsonl`, 5 seeds, depths 0.1/0.5/0.9): `sliding_window` 25% gets 33% needle recall (0% multi-hop/assoc/agg), `streaming_llm` 25%/50% gets 33%/33%, while `h2o` and `snapkv` reach 100% across tasks at 25% and 50%. Bit-packed `kivi` (`results/kivi_quant.jsonl`, `group_size=32`, `residual_size=32`) compresses to 61.7% (INT8, needle cos 1.000), 39.8% (INT4, needle cos 0.998), and 28.9% (INT2, needle cos 0.953) at `T=256` (down to 21.3% for INT2 at `T=1024`). |
+
+### Connecting feature branches
+
+Integration with existing repositories lives on feature branches (`main` is
+untouched on each):
+
+| Repository | Feature branch |
+| --- | --- |
+| `pytorch-gpt-tool-calling` | `feat/quantization-and-kv-cache` |
+| `agent-llm-inference-server` | `feat/kv-compression-and-benchmark` |
+| `agent-eval-harness` | `feat/inference-benchmark-bridge` |
+| `gpt-systemverilog-accelerator` | `feat/quantization-lab-export` |
+| `agentic-ai-portfolio-overview` | `feat/llm-inference-tier` |
+
+### Colab GPU runs (measured on Tesla T4, 15 GB VRAM)
+
+All three notebooks ran end to end on Google Colab (`Tesla T4`, 14.6 GB usable
+VRAM; L4 and A100 were unavailable so `Qwen2.5-7B-Instruct` sweeps were skipped
+by the VRAM guard). All 38 emitted `inference-contract/v1` records validate
+through `agent-eval-harness`.
+
+| Repository | Model / Engine | Headline measured GPU result (`results/colab/*.jsonl`) |
+| --- | --- | --- |
+| [llm-quantization-lab](https://github.com/alpeshrocks/llm-quantization-lab) | `Qwen/Qwen2.5-1.5B-Instruct` (PyTorch) | 11 runs (`Qwen__Qwen2.5-1.5B-Instruct.jsonl`): all 8-bit methods match FP16 (`json=1.00`, `tool=1.00`, `needle=1.00`, PPL `19.32-19.54` vs FP16 `19.36`). At 4-bit, W4A4 `smoothquant` collapses (PPL `53.30`, `json=0.00`, `tool=0.00`, `needle=0.50`), while W4A4 `quarot` keeps PPL `22.73` and `needle=1.00` (`json=0.67`, `tool=0.00`). Weight-only 4-bit `rtn`/`awq`/`gptq` hold PPL `21.41-23.31`, `tool=0.67`, `needle=1.00`. |
+| [llm-inference-benchmark](https://github.com/alpeshrocks/llm-inference-benchmark) | `Qwen/Qwen2.5-3B-Instruct` (`vLLM` FP16) | 9 runs (`colab_vllm_sweep.jsonl`, 24 reqs each): closed-loop `c=8` reaches `3.34 rps` goodput (`100%` SLA, `213.7 tok/s`, `56.5-64.5%` T4 bandwidth). Open-loop Poisson hits `2.98 rps` goodput at `4 rps` offered (`100%` SLA, TPOT `37.30 ms`), then collapses to `1.11 rps` goodput (`29.2%` SLA, TPOT `41.71 ms`) at `6 rps` offered despite `3.80 rps` raw throughput. |
+| [llm-kv-cache-compression](https://github.com/alpeshrocks/llm-kv-cache-compression) | `Qwen/Qwen2.5-1.5B-Instruct` (PyTorch) | 18 runs (`qwen25_1.5b_sweep.jsonl`, 2k/4k/8k, `n=3` depths each): at 25% KV budget (`7165 B/tok`, `4.00 b/tok`), `sliding_window` drops to `33%` recall and `streaming_llm` to `33%/33%/0%`. `kivi_4bit` (`5.12-5.48 b/tok`) retains `100%` recall across 2k, 4k, and 8k (`full_fp16`: `100%/67%/67%`); `kivi_2bit` (`3.15-3.56 b/tok`) gets `67%/67%/100%`. |
 
 ## Evidence that it is one system
 
@@ -83,14 +136,14 @@ documented in the repository that found it.
 
 | Repository | Finding |
 | --- | --- |
-| agentic-rag-measured | The rule-based agentic controller changes recall at 5 by -0.017 [-0.058, +0.017] against hybrid plus rerank, at more than three times the 95th percentile latency |
-| agentic-rag-measured | Hybrid fusion does not beat BM25 alone on this corpus; the reranker's gain is within noise |
-| gpt-from-scratch-toolcalling | Hand-written LoRA reaches 9.5% to 16.0% correct arguments against 99.5% for full fine-tuning |
-| gpt-from-scratch-toolcalling | Pre-training adds only 3 points on the synthetic tool-calling task |
+| agentic-rag-ablation-benchmark | The rule-based agentic controller changes recall at 5 by -0.017 [-0.058, +0.017] against hybrid plus rerank, at more than three times the 95th percentile latency |
+| agentic-rag-ablation-benchmark | Hybrid fusion does not beat BM25 alone on this corpus; the reranker's gain is within noise |
+| pytorch-gpt-tool-calling | Hand-written LoRA reaches 9.5% to 16.0% correct arguments against 99.5% for full fine-tuning |
+| pytorch-gpt-tool-calling | Pre-training adds only 3 points on the synthetic tool-calling task |
 | agent-memory-system | Answer support falls from 0.92 to 1.00 on scenarios used to tune the rules to 0.41 to 0.52 on held-out scenarios |
 | coding-agent-from-scratch | 4 of 12 wrong patches pass the verification gate because the visible tests cannot catch them |
 | durable-agent-orchestrator | The chaos test exposed an engine defect (a killed worker consumed the retry budget), fixed with a regression test |
-| injection-redteam-guardrails | Taint tracking loses 14 of 44 clean tasks; content marking does nothing against a fully compromised model |
+| prompt-injection-redteam-guardrails | Taint tracking loses 14 of 44 clean tasks; content marking does nothing against a fully compromised model |
 | fpga-toolchain-mcp | For `simulate`, the structured result is larger than the raw log (0.5 times) |
 
 ## What the first hosted CI run found
@@ -150,8 +203,8 @@ connections between them are optional extras that resolve sibling folders, so th
 full system needs the repositories side by side in one parent directory.
 
 ```bash
-git clone https://github.com/alpeshrocks/portfolio-profile
-portfolio-profile/scripts/clone_all.sh .
+git clone https://github.com/alpeshrocks/agentic-ai-portfolio-overview
+agentic-ai-portfolio-overview/scripts/clone_all.sh .
 cd agent-eval-harness && make setup && make check && make results
 ```
 

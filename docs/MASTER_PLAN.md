@@ -22,10 +22,10 @@ flowchart LR
         O[4 durable-agent-orchestrator]
     end
     subgraph T2[Tier 2]
-        G[5 gpt-from-scratch-toolcalling]
-        R[6 agentic-rag-measured]
+        G[5 pytorch-gpt-tool-calling]
+        R[6 agentic-rag-ablation-benchmark]
         M[7 agent-memory-system]
-        I[8 injection-redteam-guardrails]
+        I[8 prompt-injection-redteam-guardrails]
     end
     C -- adapter + suites --> H
     F -- RTL task suite --> H
