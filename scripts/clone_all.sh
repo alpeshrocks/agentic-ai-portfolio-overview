@@ -11,10 +11,10 @@ repos=(
   coding-agent-from-scratch
   fpga-toolchain-mcp
   durable-agent-orchestrator
-  gpt-from-scratch-toolcalling
-  agentic-rag-measured
+  pytorch-gpt-tool-calling
+  agentic-rag-ablation-benchmark
   agent-memory-system
-  injection-redteam-guardrails
+  prompt-injection-redteam-guardrails
 )
 
 mkdir -p "$target"

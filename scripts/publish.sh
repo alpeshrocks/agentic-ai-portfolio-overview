@@ -43,11 +43,11 @@ repos=(
   "coding-agent-from-scratch|A terminal coding agent written from scratch: hand-written loop, typed tools, sandbox, compaction and a verification gate. No agent framework.|ai-agents,coding-agent,llm,mcp,python"
   "fpga-toolchain-mcp|Model Context Protocol server for open-source FPGA tools: lint, simulate, synthesise and place-and-route with typed results.|mcp,model-context-protocol,fpga,verilog,yosys,nextpnr"
   "durable-agent-orchestrator|Hand-written durable execution engine for multi-agent workflows: checkpoints, idempotent side effects, retries and human gates.|ai-agents,durable-execution,workflow-engine,multi-agent,python"
-  "gpt-from-scratch-toolcalling|A GPT in plain PyTorch with hand-written BPE, rotary embeddings, key-value cache, LoRA, quantisation and schema-constrained tool calling.|transformer,gpt,pytorch,lora,constrained-decoding,tool-calling"
-  "agentic-rag-measured|Agentic retrieval over open FPGA tool documentation, with every retrieval stage measured in one ablation table.|rag,retrieval,information-retrieval,evals,fpga,python"
+  "pytorch-gpt-tool-calling|A GPT in plain PyTorch with hand-written BPE, rotary embeddings, key-value cache, LoRA, quantisation and schema-constrained tool calling.|transformer,gpt,pytorch,lora,constrained-decoding,tool-calling"
+  "agentic-rag-ablation-benchmark|Agentic retrieval over open FPGA tool documentation, with every retrieval stage measured in one ablation table.|rag,retrieval,information-retrieval,evals,fpga,python"
   "agent-memory-system|Long-term memory for agents with explicit write, recall and forget policies over Markdown, vector and graph back ends.|ai-agents,agent-memory,llm,mcp,python"
-  "injection-redteam-guardrails|Prompt-injection evaluation suite and guardrails toolkit: paired scenarios on mock tools and a reproducible defence matrix.|prompt-injection,ai-safety,ai-agents,guardrails,evals"
-  "portfolio-profile|Overview of an eight-repository agentic AI and LLM engineering portfolio: master plan, integration contract and shared standards.|portfolio,ai-agents,llm"
+  "prompt-injection-redteam-guardrails|Prompt-injection evaluation suite and guardrails toolkit: paired scenarios on mock tools and a reproducible defence matrix.|prompt-injection,ai-safety,ai-agents,guardrails,evals"
+  "agentic-ai-portfolio-overview|Overview of an eight-repository agentic AI and LLM engineering portfolio: master plan, integration contract and shared standards.|portfolio,ai-agents,llm"
 )
 
 for entry in "${repos[@]}"; do
