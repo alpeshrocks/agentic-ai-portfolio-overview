@@ -19,6 +19,15 @@ flowchart LR
         M[7 agent-memory-system]
         I[8 injection-redteam-guardrails]
     end
+    subgraph T3[Tier 3: LLM Inference Systems]
+        Q[llm-quantization-lab]
+        B[llm-inference-benchmark]
+        K[llm-kv-cache-compression]
+    end
+    subgraph EXT[Connected Repositories]
+        S[agent-serve]
+        P[gpt-on-a-chip]
+    end
     C -- adapter + suites --> H
     F -- RTL task suite --> H
     O -- quality suite --> H
@@ -30,6 +39,12 @@ flowchart LR
     G -. OpenAI-compatible endpoint .-> C
     I -. defences around the real loop .-> C
     I -. defences around the workflow .-> O
+    B -- "inference-contract/v1" --> H
+    Q -. "quant-export/v1" .-> P
+    Q -. quantization schemes .-> G
+    K -. KV compression .-> G
+    K -. KV compression .-> S
+    B -. "OpenAI-compatible HTTP + /stats" .-> S
 ```
 
 ## How to read the numbers
@@ -57,6 +72,40 @@ model performs. Each repository lists its real-model experiments in a separate
 | 6 | [agentic-rag-measured](https://github.com/alpeshrocks/agentic-rag-measured) | Retrieval techniques kept only when the numbers justify them | Ten-row ablation on 3,159 chunks: only one of ten paired comparisons excludes zero, and the agentic controller is reported as not helping |
 | 7 | [agent-memory-system](https://github.com/alpeshrocks/agent-memory-system) | Long-term memory with write, recall and forget policies | Vector memory supports 72% of answers with 54 injected tokens; full history needs 363 tokens and leaks a stale value every time |
 | 8 | [injection-redteam-guardrails](https://github.com/alpeshrocks/injection-redteam-guardrails) | The safety and usefulness trade-off, quantified | 17,424-run defence matrix: a layered defence cuts worst-case attack success from 100.0% to 11.4% at 95.5% clean utility |
+
+## Tier 3: LLM inference systems
+
+Three repositories extend the portfolio into quantization, serving benchmarks,
+and KV cache compression. All numbers below come from synthetic or simulated
+local CPU runs and analytical roofline models, not from real 7B GPU runs.
+
+| Repository | Focus | Measured local result (synthetic / simulated / analytical) |
+| --- | --- | --- |
+| [llm-quantization-lab](https://github.com/alpeshrocks/llm-quantization-lab) | Post-training weight, W+A, and mixed-precision quantization | 4-bit synthetic 128x128 outlier matrix MSE (`seed=42`, `results/benchmark.jsonl`): `rtn_tensor` 0.579845, `rtn_group64` 0.224077, `gptq` 0.157821, `awq` 0.070201; W+A `rtn_tensor_wa` 1.933109 vs `smoothquant` 0.894382 vs `quarot` 0.713228 (kurtosis 54.23 to 2.12). Mixed-precision greedy KL allocation at 3.50 bpw saves 78.1% vs FP16 (`results/sensitivity.jsonl`). |
+| [llm-inference-benchmark](https://github.com/alpeshrocks/llm-inference-benchmark) | Analytical roofline and SLA-aware load testing | Analytical roofline (`results/roofline.jsonl`) min TPOT for `qwen2.5-7b` W4/KV16 at `ctx=4096`: Apple M3 (100 GB/s) 40.43 ms (24.7 tok/s), NVIDIA L4 (300 GB/s) 13.48 ms (74.2 tok/s). Simulated in-process ASGI load test (`results/loadtest_simulated.jsonl`, `qwen2.5-3b` W4/KV16, 100 GB/s @ 72%, max concurrency 2, SLA TTFT <= 150 ms / TPOT <= 40 ms): closed-loop c=2 gives 9.81 rps goodput (100.0% SLA) while c=4 keeps 9.92 rps throughput but drops to 1.24 rps goodput (12.5% SLA, queue p95 204.3 ms); open-loop Poisson peaks at 5.46 rps goodput at 8.0 rps offered load. |
+| [llm-kv-cache-compression](https://github.com/alpeshrocks/llm-kv-cache-compression) | KV eviction policies and bit-packed KV quantization | Synthetic attention simulation at `T=256` (`results/sweep.jsonl`, 5 seeds, depths 0.1/0.5/0.9): `sliding_window` 25% gets 33% needle recall (0% multi-hop/assoc/agg), `streaming_llm` 25%/50% gets 33%/33%, while `h2o` and `snapkv` reach 100% across tasks at 25% and 50%. Bit-packed `kivi` (`results/kivi_quant.jsonl`, `group_size=32`, `residual_size=32`) compresses to 61.7% (INT8, needle cos 1.000), 39.8% (INT4, needle cos 0.998), and 28.9% (INT2, needle cos 0.953) at `T=256` (down to 21.3% for INT2 at `T=1024`). |
+
+### Connecting feature branches
+
+Integration with existing repositories lives on feature branches (`main` is
+untouched on each):
+
+| Repository | Feature branch |
+| --- | --- |
+| `gpt-from-scratch-toolcalling` | `feat/quantization-and-kv-cache` |
+| `agent-serve` | `feat/kv-compression-and-benchmark` |
+| `agent-eval-harness` | `feat/inference-benchmark-bridge` |
+| `gpt-on-a-chip` | `feat/quantization-lab-export` |
+| `portfolio-profile` | `feat/llm-inference-tier` |
+
+### Colab Pro GPU runs (not yet run)
+
+Real-model GPU sweeps are prepared as three notebooks targeting ungated
+`Qwen/Qwen2.5-1.5B-Instruct` and `Qwen/Qwen2.5-7B-Instruct` checkpoints:
+
+- `notebooks/colab_quantization_lab.ipynb` (`llm-quantization-lab`)
+- `notebooks/colab_inference_benchmark.ipynb` (`llm-inference-benchmark`)
+- `notebooks/colab_kv_cache_compression.ipynb` (`llm-kv-cache-compression`)
 
 ## Evidence that it is one system
 
