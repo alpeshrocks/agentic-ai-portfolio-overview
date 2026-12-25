@@ -98,14 +98,18 @@ untouched on each):
 | `gpt-systemverilog-accelerator` | `feat/quantization-lab-export` |
 | `agentic-ai-portfolio-overview` | `feat/llm-inference-tier` |
 
-### Colab Pro GPU runs (not yet run)
+### Colab GPU runs (measured on Tesla T4, 15 GB VRAM)
 
-Real-model GPU sweeps are prepared as three notebooks targeting ungated
-`Qwen/Qwen2.5-1.5B-Instruct` and `Qwen/Qwen2.5-7B-Instruct` checkpoints:
+All three notebooks ran end to end on Google Colab (`Tesla T4`, 14.6 GB usable
+VRAM; L4 and A100 were unavailable so `Qwen2.5-7B-Instruct` sweeps were skipped
+by the VRAM guard). All 38 emitted `inference-contract/v1` records validate
+through `agent-eval-harness`.
 
-- `notebooks/colab_quantization_lab.ipynb` (`llm-quantization-lab`)
-- `notebooks/colab_inference_benchmark.ipynb` (`llm-inference-benchmark`)
-- `notebooks/colab_kv_cache_compression.ipynb` (`llm-kv-cache-compression`)
+| Repository | Model / Engine | Headline measured GPU result (`results/colab/*.jsonl`) |
+| --- | --- | --- |
+| [llm-quantization-lab](https://github.com/alpeshrocks/llm-quantization-lab) | `Qwen/Qwen2.5-1.5B-Instruct` (PyTorch) | 11 runs (`Qwen__Qwen2.5-1.5B-Instruct.jsonl`): all 8-bit methods match FP16 (`json=1.00`, `tool=1.00`, `needle=1.00`, PPL `19.32-19.54` vs FP16 `19.36`). At 4-bit, W4A4 `smoothquant` collapses (PPL `53.30`, `json=0.00`, `tool=0.00`, `needle=0.50`), while W4A4 `quarot` keeps PPL `22.73` and `needle=1.00` (`json=0.67`, `tool=0.00`). Weight-only 4-bit `rtn`/`awq`/`gptq` hold PPL `21.41-23.31`, `tool=0.67`, `needle=1.00`. |
+| [llm-inference-benchmark](https://github.com/alpeshrocks/llm-inference-benchmark) | `Qwen/Qwen2.5-3B-Instruct` (`vLLM` FP16) | 9 runs (`colab_vllm_sweep.jsonl`, 24 reqs each): closed-loop `c=8` reaches `3.34 rps` goodput (`100%` SLA, `213.7 tok/s`, `56.5-64.5%` T4 bandwidth). Open-loop Poisson hits `2.98 rps` goodput at `4 rps` offered (`100%` SLA, TPOT `37.30 ms`), then collapses to `1.11 rps` goodput (`29.2%` SLA, TPOT `41.71 ms`) at `6 rps` offered despite `3.80 rps` raw throughput. |
+| [llm-kv-cache-compression](https://github.com/alpeshrocks/llm-kv-cache-compression) | `Qwen/Qwen2.5-1.5B-Instruct` (PyTorch) | 18 runs (`qwen25_1.5b_sweep.jsonl`, 2k/4k/8k, `n=3` depths each): at 25% KV budget (`7165 B/tok`, `4.00 b/tok`), `sliding_window` drops to `33%` recall and `streaming_llm` to `33%/33%/0%`. `kivi_4bit` (`5.12-5.48 b/tok`) retains `100%` recall across 2k, 4k, and 8k (`full_fp16`: `100%/67%/67%`); `kivi_2bit` (`3.15-3.56 b/tok`) gets `67%/67%/100%`. |
 
 ## Evidence that it is one system
 
